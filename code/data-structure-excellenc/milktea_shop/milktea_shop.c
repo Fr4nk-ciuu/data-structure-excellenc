@@ -306,6 +306,7 @@ void placeOrder() {
 
     Order *od = (Order*)malloc(sizeof(Order));
     if (od == NULL) { printf("内存分配失败！\n"); return; }
+    memset(od, 0, sizeof(Order));   /* 清零，避免 items 数组残留垃圾数据 */
     od->orderId = nextOrderId;
     od->itemCount = 0;
     od->total = 0;
@@ -327,14 +328,25 @@ void placeOrder() {
         if (scanf("%d", &qty) != 1 || qty <= 0) { printf("  数量非法！\n"); while (getchar() != '\n'); continue; }
         while (getchar() != '\n');
 
-        /* 存入订单 */
-        OrderItem *it = &od->items[od->itemCount++];
-        it->drinkId = d->id;
-        strcpy(it->name, d->name);
-        it->quantity = qty;
-        it->price = d->price;
-        od->total += d->price * qty;
-        printf("  已添加：%s x%d（¥%.2f）\n", d->name, qty, d->price * qty);
+        /* 存入订单：若已点过同款则合并数量，否则新增一条 */
+        int exist = -1;
+        for (int k = 0; k < od->itemCount; k++) {
+            if (od->items[k].drinkId == d->id) { exist = k; break; }
+        }
+        if (exist >= 0) {
+            od->items[exist].quantity += qty;
+            od->total += d->price * qty;
+            printf("  已更新：%s x%d（¥%.2f）\n", d->name,
+                   od->items[exist].quantity, d->price * od->items[exist].quantity);
+        } else {
+            OrderItem *it = &od->items[od->itemCount++];
+            it->drinkId = d->id;
+            strcpy(it->name, d->name);
+            it->quantity = qty;
+            it->price = d->price;
+            od->total += d->price * qty;
+            printf("  已添加：%s x%d（¥%.2f）\n", d->name, qty, d->price * qty);
+        }
     }
     if (od->itemCount == 0) {
         printf("未选择任何饮品，订单取消。\n");
@@ -540,7 +552,7 @@ void initMenu() {
         {"满杯西柚",   "果茶", 16.0},
         {"多肉葡萄",   "果茶", 18.0},
         {"拿铁咖啡",   "咖啡", 15.0},
-        {"美式咖啡",   "咖啡", 12.0},
+        {"美式咖啡",   "咖啡", 12.0},                                                       
     };
     int cnt = sizeof(init) / sizeof(init[0]);
     for (int i = 0; i < cnt; i++) {
